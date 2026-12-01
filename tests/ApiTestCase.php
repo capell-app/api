@@ -30,12 +30,18 @@ abstract class ApiTestCase extends AbstractTestCase
         return false;
     }
 
+    /**
+     * Sanctum's tokens table backs API authentication, so it joins the schema migrated once per class.
+     *
+     * @return list<string>
+     */
     #[Override]
-    protected function setUpDatabase(): void
+    protected function dependencyMigrationSourceFiles(): array
     {
-        parent::setUpDatabase();
-        $this->artisan('migrate', ['--path' => __DIR__ . '/../../layout-builder/database/migrations', '--realpath' => true])->run();
-        $this->artisan('migrate', ['--path' => __DIR__ . '/../../../vendor/laravel/sanctum/database/migrations', '--realpath' => true])->run();
+        $files = glob(dirname(__DIR__, 3) . '/vendor/laravel/sanctum/database/migrations/*.php') ?: [];
+        sort($files);
+
+        return [...parent::dependencyMigrationSourceFiles(), ...$files];
     }
 
     /**
