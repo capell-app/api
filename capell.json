@@ -169,6 +169,9 @@
             "class": "Capell\\Api\\Health\\ApiHealthCheck"
         }
     ],
+    "uninstall": {
+        "dataBehaviour": "keeps"
+    },
     "database": {
         "migrations": false,
         "settings": false,

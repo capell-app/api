@@ -4,7 +4,7 @@
     "type": "library",
     "license": "proprietary",
     "require": {
-        "capell-app/core": "^1.0.76",
+        "capell-app/core": "^1.0.87",
         "capell-app/layout-builder": "^1.0",
         "laravel/sanctum": "^4.0",
         "php": "^8.4",
