@@ -549,7 +549,7 @@ it('removes reserved editor envelopes from native block content without losing p
         ->assertExactJson(['data' => ['url' => '/workshops', 'title' => 'Workshops', 'content' => [['type' => 'chart', 'data' => ['title' => 'Workshop attendance', 'series' => [84, 128]]]]]])
         ->assertHeader('X-Capell-Api-Version', 'v1');
 
-    expect($response->getContent())->not->toContain('__capell', 'private-editor-instance', 'state_version');
+    expect($response->getContent())->not->toContain('__capell')->not->toContain('private-editor-instance')->not->toContain('state_version');
     assertCapellPublicOutputIsSafe($response, 'Native block content API response');
 });
 

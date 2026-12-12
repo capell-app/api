@@ -47,7 +47,7 @@ it('queues scoped notifications without secrets and signs the delivered bytes', 
     throw_unless($queue instanceof QueueFake, LogicException::class);
     $job = $queue->pushed(DeliverRevalidationWebhookJob::class)->first();
     throw_unless($job instanceof DeliverRevalidationWebhookJob, LogicException::class);
-    expect(serialize($job))->not->toContain($secret, 'agency.example');
+    expect(serialize($job))->not->toContain($secret)->not->toContain('agency.example');
     Http::fake(['agency.example/*' => Http::response('', 204)]);
     $job->handle();
     Http::assertSent(function (Request $request) use ($secret): bool {
@@ -75,7 +75,7 @@ it('does not consume a delivery when the receiver callback fails', function (): 
     $time = now()->getTimestamp();
     $signature = WebhookSignature::sign($body, $time, $secret);
     $cache = Cache::store('array');
-    expect(fn () => WebhookSignature::process($body, (string) $time, $signature, $secret, $cache, static function (array $payload): void {
+    expect(fn (): WebhookProcessingResult => WebhookSignature::process($body, (string) $time, $signature, $secret, $cache, static function (array $payload): void {
         throw new RuntimeException('Temporary purge failure');
     }, $time))->toThrow(RuntimeException::class, 'Temporary purge failure');
     $calls = 0;
@@ -90,6 +90,7 @@ it('does not consume a delivery when the receiver callback fails', function (): 
 it('reports configured webhooks using the sync driver as unhealthy', function (): void {
     config()->set('queue.default', 'sync');
     config()->set('capell-api.webhooks.endpoints.agency', ['site_id' => 1, 'url' => 'https://agency.example/revalidate', 'secret' => str_repeat('s', 32)]);
+
     expect((new ApiHealthCheck)->webhookConfigurationCheck()->passed)->toBeFalse();
 });
 
@@ -107,7 +108,7 @@ it('registers policy withdrawals for every configured endpoint site', function (
         'two' => ['site_id' => 2, 'url' => 'https://two.example/revalidate', 'secret' => str_repeat('t', 32)],
     ]);
     Queue::fake();
-    $step = app(PublicReadWithdrawalSteps::class)->get('api.headless');
+    $step = resolve(PublicReadWithdrawalSteps::class)->get('api.headless');
     expect($step)->toBeInstanceOf(Closure::class);
     throw_unless($step instanceof Closure, LogicException::class);
     $step(null);
@@ -175,6 +176,7 @@ it('discards page revalidation when the authoring transaction rolls back', funct
     Queue::fake();
     $connection = $page->getConnection();
     $connection->beginTransaction();
+
     $page->update(['visible_from' => PublishSentinel::draftValue()]);
     $connection->rollBack();
     Queue::assertNotPushed(DeliverRevalidationWebhookJob::class);

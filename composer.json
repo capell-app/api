@@ -2,7 +2,7 @@
     "name": "capell-app/api",
     "description": "Read-only JSON access to published Capell pages for separate front ends, with refresh messages.",
     "type": "library",
-    "license": "proprietary",
+    "license": "MIT",
     "require": {
         "capell-app/core": "^1.0.87",
         "capell-app/layout-builder": "^1.0",
