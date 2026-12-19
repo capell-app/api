@@ -20,13 +20,28 @@ API is an **Available** Capell package in the **Capell Publishing** product grou
 ### Service providers
 
 - `Capell\Api\Providers\ApiServiceProvider`
+- `RegistersAgentDelivery`
 
 ### Config files
 
+- `packages/api/config/capell-agent-delivery.php`
 - `packages/api/config/capell-api.php`
+
+### Settings migrations
+
+- `packages/api/database/settings/2026_12_17_000001_create_api_settings.php`
+
+### Settings classes
+
+- `ApiSettings`
+
+### Filament classes
+
+- `ApiSettingsSchema`
 
 ### Route files
 
+- `packages/api/routes/agent-delivery.php`
 - `packages/api/routes/api.php`
 
 ### Listeners
@@ -68,20 +83,26 @@ API is an **Available** Capell package in the **Capell Publishing** product grou
 
 ### Manifest contributions
 
+- `agent-capability: Capell\AgentDelivery\Manifest\AgentDeliveryContractsContribution`
+- `health-check: Capell\AgentDelivery\Health\AgentDeliveryHealthCheck`
 - `health-check: Capell\Api\Health\ApiHealthCheck`
+- `route: Capell\AgentDelivery\Manifest\AgentDeliveryRoutesContribution`
 - `route: Capell\Api\Manifest\ApiRoutesContribution`
+- `setting: Capell\Api\Manifest\ApiSettingsContribution`
 
 ### Health checks
 
+- `Capell\AgentDelivery\Health\AgentDeliveryHealthCheck`
 - `Capell\Api\Health\ApiHealthCheck`
 
 ### Cache tags
 
 - `api`
+- `agent-delivery`
 
 
 ## Data Model
 
-This package has no schema impact. It extends Capell through `health-check` contributions and `route` contributions instead of declaring package-owned tables.
+This package has no schema impact. It extends Capell through `agent-capability` contributions, `health-check` contributions, `route` contributions, and `setting` contributions instead of declaring package-owned tables.
 
 <!-- prettier-ignore-end -->

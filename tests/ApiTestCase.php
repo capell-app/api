@@ -11,6 +11,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Frontend\Providers\FrontendServiceProvider;
 use Capell\LayoutBuilder\LayoutBuilderServiceProvider;
 use Capell\Tests\AbstractTestCase;
+use Capell\Tests\Support\ManifestProviders;
 use Illuminate\Foundation\Application;
 use Laravel\Sanctum\SanctumServiceProvider;
 use Livewire\LivewireServiceProvider;
@@ -57,8 +58,7 @@ abstract class ApiTestCase extends AbstractTestCase
             SanctumServiceProvider::class,
             AdminServiceProvider::class,
             FrontendServiceProvider::class,
-            BlockLibraryServiceProvider::class,
-            LayoutBuilderServiceProvider::class,
+            ...ManifestProviders::for('layout-builder'),
             ApiServiceProvider::class,
         ];
     }

@@ -5,15 +5,44 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "1ae4b0bc7015b9341a8e086da388a1a230b1bbf8",
+                "commit": "bba1386f490025586e2f30126bbd7947f157a596",
                 "providers": {
-                    "Providers/ApiServiceProvider.php": "5ef1d80bf2607f69bd142e040d3e1fb10ee0d7f15306095adc1fca6119a48c5d"
+                    "Providers/ApiServiceProvider.php": "73f615eb7572056fd0b059b6854d2464c7dc7e2dfbe845e440c36eb3729fc98a"
                 },
                 "configure": null
             },
             "disabledContributions": [],
             "surfaces": {
+                "bindings": {
+                    "Capell\\AgentDelivery\\Support\\AgentDeliveryRegistry": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\AgentDelivery\\Support\\AgentDeliveryRegistry",
+                                "concrete": "Capell\\AgentDelivery\\Support\\AgentDeliveryRegistry"
+                            }
+                        ],
+                        "shared": true
+                    }
+                },
                 "config-defaults": {
+                    "capell-agent-delivery.php": {
+                        "access_ability": null,
+                        "access_guard": null,
+                        "access_mode": "public",
+                        "enabled": false,
+                        "middleware": ["api"],
+                        "public_pages.auth_middleware": null,
+                        "public_pages.cache_max_age_seconds": 300,
+                        "public_pages.chunk_max_recommended_chunks": 40,
+                        "public_pages.chunk_overlap_words": 30,
+                        "public_pages.chunk_target_words": 160,
+                        "public_pages.max_candidate_sites": 50,
+                        "public_pages.middleware": [],
+                        "public_pages.rate_limit_middleware": "throttle:capell-agent-delivery",
+                        "public_pages.rate_limit_per_minute": 60
+                    },
                     "capell-api.php": {
                         "expose_surrogate_key_header": false,
                         "middleware": ["api"],
@@ -31,6 +60,23 @@
                     }
                 },
                 "config-keys": [
+                    "capell-agent-delivery",
+                    "capell-agent-delivery.access_ability",
+                    "capell-agent-delivery.access_guard",
+                    "capell-agent-delivery.access_mode",
+                    "capell-agent-delivery.enabled",
+                    "capell-agent-delivery.middleware",
+                    "capell-agent-delivery.middleware.0",
+                    "capell-agent-delivery.public_pages",
+                    "capell-agent-delivery.public_pages.auth_middleware",
+                    "capell-agent-delivery.public_pages.cache_max_age_seconds",
+                    "capell-agent-delivery.public_pages.chunk_max_recommended_chunks",
+                    "capell-agent-delivery.public_pages.chunk_overlap_words",
+                    "capell-agent-delivery.public_pages.chunk_target_words",
+                    "capell-agent-delivery.public_pages.max_candidate_sites",
+                    "capell-agent-delivery.public_pages.middleware",
+                    "capell-agent-delivery.public_pages.rate_limit_middleware",
+                    "capell-agent-delivery.public_pages.rate_limit_per_minute",
                     "capell-api",
                     "capell-api.expose_surrogate_key_header",
                     "capell-api.middleware",
@@ -127,8 +173,71 @@
                     [
                         "api.package-health",
                         "Capell\\Api\\Health\\ApiHealthCheck"
+                    ],
+                    [
+                        "agent-delivery.package-health",
+                        "Capell\\AgentDelivery\\Health\\AgentDeliveryHealthCheck"
                     ]
                 ],
+                "receipt-emissions": [
+                    [
+                        "admin-page",
+                        "extension-management-surface:capell-app/api:settings:api",
+                        "Capell\\Admin\\Data\\Extensions\\ExtensionManagementSurfaceData",
+                        "Capell\\Admin\\Support\\CapellAdminManager",
+                        "admin",
+                        "context"
+                    ]
+                ],
+                "receipts": {
+                    "admin-page": [
+                        [
+                            "admin-page",
+                            "extension-management-surface:capell-app/api:settings:api",
+                            "Capell\\Admin\\Data\\Extensions\\ExtensionManagementSurfaceData"
+                        ]
+                    ],
+                    "setting": [
+                        [
+                            "setting",
+                            "settings-class:api",
+                            "Capell\\Api\\Settings\\ApiSettings"
+                        ],
+                        [
+                            "setting",
+                            "settings-schema:api:ApiSettingsSchema",
+                            "Capell\\Api\\Filament\\Settings\\ApiSettingsSchema"
+                        ]
+                    ]
+                },
+                "registries": {
+                    "Capell\\Admin\\Support\\Extensions\\ExtensionManagementSurfaceRegistry": {
+                        "surfaces": {
+                            "capell-app/api": [
+                                [
+                                    "Capell\\Admin\\Data\\Extensions\\ExtensionManagementSurfaceData",
+                                    {
+                                        "icon": "heroicon-o-code-bracket",
+                                        "label": "capell-api::settings.surface",
+                                        "packageName": "capell-app/api",
+                                        "settingsGroup": "api",
+                                        "type": "settings"
+                                    }
+                                ]
+                            ]
+                        }
+                    },
+                    "Capell\\Core\\Support\\Settings\\SettingsSchemaRegistry": {
+                        "schemas": {
+                            "api": {
+                                "ApiSettingsSchema": "Capell\\Api\\Filament\\Settings\\ApiSettingsSchema"
+                            }
+                        },
+                        "settingsClasses": {
+                            "api": "Capell\\Api\\Settings\\ApiSettings"
+                        }
+                    }
+                },
                 "routes": [
                     [
                         "capell-api.v1.pages.resolve",
@@ -248,11 +357,122 @@
                             "prefix": "api/v1",
                             "where": []
                         }
+                    ],
+                    [
+                        "capell-agent-delivery.discovery",
+                        "api/capell/agent/v1/discovery",
+                        ["GET", "HEAD"],
+                        [
+                            "Capell\\AgentDelivery\\Http\\Middleware\\EnsureAgentDeliveryIsOn",
+                            "api",
+                            "Capell\\AgentDelivery\\Http\\Middleware\\EnforceAgentDeliveryAccess",
+                            "throttle:capell-agent-delivery"
+                        ],
+                        "Capell\\AgentDelivery\\Http\\Controllers\\DiscoveryController",
+                        {
+                            "as": "capell-agent-delivery.discovery",
+                            "domain": null,
+                            "prefix": "api/capell/agent/v1",
+                            "where": []
+                        }
+                    ],
+                    [
+                        "capell-agent-delivery.pages.index",
+                        "api/capell/agent/v1/pages",
+                        ["GET", "HEAD"],
+                        [
+                            "Capell\\AgentDelivery\\Http\\Middleware\\EnsureAgentDeliveryIsOn",
+                            "api",
+                            "Capell\\AgentDelivery\\Http\\Middleware\\EnforceAgentDeliveryAccess",
+                            "throttle:capell-agent-delivery"
+                        ],
+                        "Capell\\AgentDelivery\\Http\\Controllers\\PageIndexController",
+                        {
+                            "as": "capell-agent-delivery.pages.index",
+                            "domain": null,
+                            "prefix": "api/capell/agent/v1",
+                            "where": []
+                        }
+                    ],
+                    [
+                        "capell-agent-delivery.pages.manifest",
+                        "api/capell/agent/v1/pages/manifest",
+                        ["GET", "HEAD"],
+                        [
+                            "Capell\\AgentDelivery\\Http\\Middleware\\EnsureAgentDeliveryIsOn",
+                            "api",
+                            "Capell\\AgentDelivery\\Http\\Middleware\\EnforceAgentDeliveryAccess",
+                            "throttle:capell-agent-delivery"
+                        ],
+                        "Capell\\AgentDelivery\\Http\\Controllers\\PageManifestController",
+                        {
+                            "as": "capell-agent-delivery.pages.manifest",
+                            "domain": null,
+                            "prefix": "api/capell/agent/v1",
+                            "where": []
+                        }
+                    ],
+                    [
+                        "capell-agent-delivery.pages.chunks",
+                        "api/capell/agent/v1/pages/chunks",
+                        ["GET", "HEAD"],
+                        [
+                            "Capell\\AgentDelivery\\Http\\Middleware\\EnsureAgentDeliveryIsOn",
+                            "api",
+                            "Capell\\AgentDelivery\\Http\\Middleware\\EnforceAgentDeliveryAccess",
+                            "throttle:capell-agent-delivery"
+                        ],
+                        "Capell\\AgentDelivery\\Http\\Controllers\\PageChunksController",
+                        {
+                            "as": "capell-agent-delivery.pages.chunks",
+                            "domain": null,
+                            "prefix": "api/capell/agent/v1",
+                            "where": []
+                        }
                     ]
-                ]
+                ],
+                "tagged-consumers": {
+                    "capell.upgrade-tasks": [
+                        "Capell\\Api\\Upgrade\\EnableApiUpgradeTask"
+                    ]
+                },
+                "tags": {
+                    "capell.upgrade-tasks": [
+                        "Capell\\Api\\Upgrade\\EnableApiUpgradeTask"
+                    ]
+                }
             },
             "uninstalledSurfaces": {
+                "bindings": {
+                    "Capell\\AgentDelivery\\Support\\AgentDeliveryRegistry": {
+                        "concrete": [
+                            "<vendor>/laravel/framework/src/Illuminate/Container/Container.php",
+                            "Illuminate\\Container\\Container( $container,  $parameters): bound=Illuminate\\Foundation\\Application",
+                            {
+                                "abstract": "Capell\\AgentDelivery\\Support\\AgentDeliveryRegistry",
+                                "concrete": "Capell\\AgentDelivery\\Support\\AgentDeliveryRegistry"
+                            }
+                        ],
+                        "shared": true
+                    }
+                },
                 "config-defaults": {
+                    "capell-agent-delivery.php": {
+                        "access_ability": null,
+                        "access_guard": null,
+                        "access_mode": "public",
+                        "enabled": false,
+                        "middleware": ["api"],
+                        "public_pages.auth_middleware": null,
+                        "public_pages.cache_max_age_seconds": 300,
+                        "public_pages.chunk_max_recommended_chunks": 40,
+                        "public_pages.chunk_overlap_words": 30,
+                        "public_pages.chunk_target_words": 160,
+                        "public_pages.max_candidate_sites": 50,
+                        "public_pages.middleware": [],
+                        "public_pages.rate_limit_middleware": "throttle:capell-agent-delivery",
+                        "public_pages.rate_limit_per_minute": 60
+                    },
                     "capell-api.php": {
                         "expose_surrogate_key_header": false,
                         "middleware": ["api"],
@@ -270,6 +490,23 @@
                     }
                 },
                 "config-keys": [
+                    "capell-agent-delivery",
+                    "capell-agent-delivery.access_ability",
+                    "capell-agent-delivery.access_guard",
+                    "capell-agent-delivery.access_mode",
+                    "capell-agent-delivery.enabled",
+                    "capell-agent-delivery.middleware",
+                    "capell-agent-delivery.middleware.0",
+                    "capell-agent-delivery.public_pages",
+                    "capell-agent-delivery.public_pages.auth_middleware",
+                    "capell-agent-delivery.public_pages.cache_max_age_seconds",
+                    "capell-agent-delivery.public_pages.chunk_max_recommended_chunks",
+                    "capell-agent-delivery.public_pages.chunk_overlap_words",
+                    "capell-agent-delivery.public_pages.chunk_target_words",
+                    "capell-agent-delivery.public_pages.max_candidate_sites",
+                    "capell-agent-delivery.public_pages.middleware",
+                    "capell-agent-delivery.public_pages.rate_limit_middleware",
+                    "capell-agent-delivery.public_pages.rate_limit_per_minute",
                     "capell-api",
                     "capell-api.expose_surrogate_key_header",
                     "capell-api.middleware",
@@ -311,10 +548,29 @@
                             "where": []
                         }
                     ]
-                ]
+                ],
+                "tagged-consumers": {
+                    "capell.upgrade-tasks": [
+                        "Capell\\Api\\Upgrade\\EnableApiUpgradeTask"
+                    ]
+                },
+                "tags": {
+                    "capell.upgrade-tasks": [
+                        "Capell\\Api\\Upgrade\\EnableApiUpgradeTask"
+                    ]
+                }
             },
             "removableUninstalledSurfaces": [],
-            "installationReceiptEmissions": []
+            "installationReceiptEmissions": [
+                [
+                    "admin-page",
+                    "extension-management-surface:capell-app/api:settings:api",
+                    "Capell\\Admin\\Data\\Extensions\\ExtensionManagementSurfaceData",
+                    "Capell\\Admin\\Support\\CapellAdminManager",
+                    "admin",
+                    "context"
+                ]
+            ]
         }
     }
 }

@@ -7,7 +7,7 @@
     "capellApiVersion": "^1.0",
     "version": "1.0.0",
     "launchStatus": "preview",
-    "description": "Lets a separate website or mobile app read your published Capell pages, and can tell it when to refresh.",
+    "description": "Lets a separate website, mobile app or AI tool read your published Capell pages, and can tell your front end when to refresh.",
     "product": {
         "group": "Capell Publishing",
         "tier": "free",
@@ -16,8 +16,12 @@
     "namespace": "Capell\\Api",
     "surfaces": ["frontend"],
     "dependencies": {
-        "requires": ["capell-app/core", "capell-app/layout-builder"],
-        "supports": [],
+        "requires": [
+            "capell-app/admin",
+            "capell-app/core",
+            "capell-app/layout-builder"
+        ],
+        "supports": ["capell-app/site-discovery"],
         "conflicts": []
     },
     "providers": {
@@ -167,6 +171,58 @@
         {
             "type": "health-check",
             "class": "Capell\\Api\\Health\\ApiHealthCheck"
+        },
+        {
+            "type": "route",
+            "class": "Capell\\AgentDelivery\\Manifest\\AgentDeliveryRoutesContribution",
+            "apiSurface": "public-json",
+            "endpointType": "public-api-endpoint",
+            "version": "v1",
+            "methods": ["GET"],
+            "contentType": "application/json",
+            "auth": "public",
+            "cachePolicy": "short-lived-public-json",
+            "cacheVariation": ["site", "language", "url", "page"],
+            "conditionalRequests": true,
+            "responseHeaders": [
+                "X-Capell-Agent-Delivery-Version",
+                "X-Capell-Cache-Tags",
+                "X-Capell-Agent-Delivery-Variation",
+                "Cache-Control",
+                "Vary",
+                "ETag",
+                "Last-Modified"
+            ],
+            "routes": [
+                "capell-agent-delivery.discovery",
+                "capell-agent-delivery.pages.index",
+                "capell-agent-delivery.pages.manifest",
+                "capell-agent-delivery.pages.chunks"
+            ],
+            "prefix": "api/capell/agent/v1",
+            "middleware": ["api", "throttle:capell-agent-delivery"]
+        },
+        {
+            "type": "agent-capability",
+            "class": "Capell\\AgentDelivery\\Manifest\\AgentDeliveryContractsContribution",
+            "contracts": [
+                "Capell\\AgentDelivery\\Contracts\\AgentDeliveryContributor",
+                "Capell\\AgentDelivery\\Contracts\\AgentDeliveryMetadataContributor",
+                "Capell\\AgentDelivery\\Contracts\\AgentDeliveryChunkContributor",
+                "Capell\\AgentDelivery\\Contracts\\AgentDeliveryReferenceContributor",
+                "Capell\\AgentDelivery\\Contracts\\AgentDeliveryRelatedUrlContributor"
+            ]
+        },
+        {
+            "type": "health-check",
+            "class": "Capell\\AgentDelivery\\Health\\AgentDeliveryHealthCheck"
+        },
+        {
+            "type": "setting",
+            "class": "Capell\\Api\\Manifest\\ApiSettingsContribution",
+            "settingsClass": "Capell\\Api\\Settings\\ApiSettings",
+            "settingsGroup": "api",
+            "settingsSchema": "Capell\\Api\\Filament\\Settings\\ApiSettingsSchema"
         }
     ],
     "uninstall": {
@@ -174,7 +230,7 @@
     },
     "database": {
         "migrations": false,
-        "settings": false,
+        "settings": true,
         "requiredTables": []
     },
     "commands": {
@@ -183,13 +239,23 @@
         "demo": null,
         "doctor": null
     },
-    "settings": [],
+    "settings": ["Capell\\Api\\Settings\\ApiSettings"],
     "permissions": [],
-    "capabilities": ["public-page-api", "public-page-api-v1"],
+    "capabilities": [
+        "public-page-api",
+        "public-page-api-v1",
+        "agent-delivery",
+        "public-page-manifest",
+        "public-page-chunks"
+    ],
     "security": {
         "riskTier": "critical",
         "publicSurface": {
             "routeNames": [
+                "GET /api/capell/agent/v1/discovery (capell-agent-delivery.discovery)",
+                "GET /api/capell/agent/v1/pages (capell-agent-delivery.pages.index)",
+                "GET /api/capell/agent/v1/pages/chunks (capell-agent-delivery.pages.chunks)",
+                "GET /api/capell/agent/v1/pages/manifest (capell-agent-delivery.pages.manifest)",
                 "GET /api/capell/v1/pages/resolve (capell-api.v1.pages.resolve)",
                 "GET /api/v1/collections/{type} (capell-api.v1.collections)",
                 "GET /api/v1/media (capell-api.v1.media)",
@@ -204,6 +270,10 @@
             "tokenizedRoutes": [],
             "webhookRoutes": [],
             "throttledRoutes": [
+                "GET /api/capell/agent/v1/discovery (capell-agent-delivery.discovery)",
+                "GET /api/capell/agent/v1/pages (capell-agent-delivery.pages.index)",
+                "GET /api/capell/agent/v1/pages/chunks (capell-agent-delivery.pages.chunks)",
+                "GET /api/capell/agent/v1/pages/manifest (capell-agent-delivery.pages.manifest)",
                 "GET /api/capell/v1/pages/resolve (capell-api.v1.pages.resolve)",
                 "GET /api/v1/collections/{type} (capell-api.v1.collections)",
                 "GET /api/v1/media (capell-api.v1.media)",
@@ -238,7 +308,7 @@
     "performance": {
         "frontendRenderBudgetMs": 20,
         "adminQueryBudget": 0,
-        "cacheTags": ["api"],
+        "cacheTags": ["api", "agent-delivery"],
         "cacheSafety": {
             "cacheable": false,
             "variesBy": ["site", "locale"],
@@ -267,6 +337,13 @@
             "class": "Capell\\Api\\Health\\ApiHealthCheck",
             "severity": "critical",
             "surface": "frontend"
+        },
+        {
+            "key": "agent-delivery.package-health",
+            "label": "Agent Delivery package API compatibility is discoverable by Diagnostics.",
+            "class": "Capell\\AgentDelivery\\Health\\AgentDeliveryHealthCheck",
+            "severity": "critical",
+            "surface": "admin"
         }
     ],
     "commercial": {
@@ -277,7 +354,7 @@
     },
     "marketplace": {
         "summary": "Share published pages with a separate front end or app, and let it know when editors publish.",
-        "description": "Keep Capell as the place where editors write, and let another site or app do the displaying. Your developer gets read-only access to live pages, fetched singly, filtered by page type, searched by title or browsed as a directory. Lists return a page's address, title and cleaned content, and media entries carry an address, description and file type. Looking a page up by address can also return its page details and layout when asked. A rate limit protects the site, and previews of unpublished work need a personal key. A TypeScript starter and a Next.js example are included for developers.",
+        "description": "Keep Capell as the place where editors write, and let another site or app do the displaying. Your developer gets read-only access to live pages, fetched singly, filtered by page type, searched by title or browsed as a directory. Lists return a page's address, title and cleaned content. A rate limit protects the site, and previews of unpublished work need a personal key. A TypeScript starter and a Next.js example are included for developers. AI tools get their own plain-text copy of each published page, with its title, headings, summary and short sections, and you can opt a page out.",
         "problem": "I can't get my published pages out of Capell and into a separate front end without custom work.",
         "outcome": "Your own front end shows published Capell pages and can refresh when editors publish.",
         "faq": [
@@ -296,6 +373,14 @@
             {
                 "question": "Can my front end find out when a page has changed?",
                 "answer": "Yes, once your developer has added the front end's address and a secret. When a page is saved or deleted, Capell sends a signed message through your background queue naming the site and page."
+            },
+            {
+                "question": "Can AI tools read my drafts or members-only pages?",
+                "answer": "No. Only pages that a visitor could read today are offered, and any page marked to opt out is left out as well."
+            },
+            {
+                "question": "Does it block AI crawlers or make sure a tool uses my pages?",
+                "answer": "No to both. It does not block crawlers and cannot promise that any tool will use what it finds. It sends nothing out, because tools come and fetch the text themselves."
             }
         ],
         "screenshots": [

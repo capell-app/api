@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace Capell\Api\Providers;
 
+use Capell\Admin\Data\Extensions\ExtensionManagementSurfaceData;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Api\Actions\V1\QueueRevalidationWebhooksAction;
+use Capell\Api\Filament\Settings\ApiSettingsSchema;
 use Capell\Api\Listeners\QueuePageRevalidation;
+use Capell\Api\Providers\Concerns\RegistersAgentDelivery;
+use Capell\Api\Settings\ApiSettings;
+use Capell\Api\Upgrade\EnableApiUpgradeTask;
 use Capell\Core\Events\PageDeleted;
 use Capell\Core\Events\PageSaved;
 use Capell\Core\Events\PageUrlChanged;
@@ -22,6 +28,8 @@ use Spatie\LaravelPackageTools\Package;
 
 final class ApiServiceProvider extends AbstractPackageServiceProvider
 {
+    use RegistersAgentDelivery;
+
     public static string $name = 'capell-api';
 
     public static string $packageName = 'capell-app/api';
@@ -31,7 +39,7 @@ final class ApiServiceProvider extends AbstractPackageServiceProvider
     {
         $package
             ->name(self::$name)
-            ->hasConfigFile()
+            ->hasConfigFile([self::$name, 'capell-agent-delivery'])
             ->hasTranslations();
 
         if (file_exists(__DIR__ . '/../../routes/api.php')) {
@@ -39,9 +47,21 @@ final class ApiServiceProvider extends AbstractPackageServiceProvider
         }
     }
 
+    /** The upgrade task is registered before API is installed, because the sites that need it only have Agent Delivery recorded. */
+    #[Override]
+    public function registeringPackage(): void
+    {
+        parent::registeringPackage();
+
+        $this->registerAgentDeliveryBindings();
+        $this->app->tag([EnableApiUpgradeTask::class], EnableApiUpgradeTask::TAG);
+    }
+
     #[Override]
     public function packageBooted(): void
     {
+        $this->registerAgentDeliveryRateLimiter();
+
         if (! $this->isPackageInstalled()) {
             $this->registerRateLimiter();
         }
@@ -51,7 +71,7 @@ final class ApiServiceProvider extends AbstractPackageServiceProvider
     protected function bootPackageRoutes(): self
     {
         if (! $this->isPackageInstalled()) {
-            $this->registerRoutes();
+            $this->registerRoutes('api');
         }
 
         return $this;
@@ -60,9 +80,24 @@ final class ApiServiceProvider extends AbstractPackageServiceProvider
     #[Override]
     protected function bootInstalledRuntime(): void
     {
-        $this->registerRoutes();
+        $this->registerRoutes('api');
+        $this->registerRoutes('agent-delivery');
         $this->registerRateLimiter();
         $this->registerRevalidation();
+        $this->registerSettings();
+        $this->bootAgentDelivery();
+    }
+
+    private function registerSettings(): void
+    {
+        $this->surface()->settingsClass(ApiSettings::group(), ApiSettings::class);
+        $this->surface()->settingsSchema(ApiSettings::group(), ApiSettingsSchema::class);
+        CapellAdmin::registerExtensionManagementSurface(ExtensionManagementSurfaceData::settings(
+            packageName: self::$packageName,
+            label: 'capell-api::settings.surface',
+            settingsGroup: ApiSettings::group(),
+            icon: 'heroicon-o-code-bracket',
+        ));
     }
 
     private function registerRevalidation(): void
@@ -77,14 +112,15 @@ final class ApiServiceProvider extends AbstractPackageServiceProvider
         });
     }
 
-    private function registerRoutes(): void
+    /** Late activation may run inside a foreign route group, so the group stack is cleared while the file loads. */
+    private function registerRoutes(string $file): void
     {
         $router = $this->app->make(Router::class);
         $groups = new ReflectionProperty(Router::class, 'groupStack');
         $previous = $groups->getValue($router);
         $groups->setValue($router, []);
         try {
-            $this->loadRoutesFrom(__DIR__ . '/../../routes/api.php');
+            $this->loadRoutesFrom(__DIR__ . '/../../routes/' . $file . '.php');
         } finally {
             $groups->setValue($router, $previous);
         }

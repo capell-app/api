@@ -52,7 +52,7 @@
         ]
     },
     {
-        "claim": "Sending starts once your developer has added the front end's address and a secret, and the messages go out as background jobs, which your developer or host keeps running.",
+        "claim": "Sending starts once your developer has added the front end's address and a secret, and the messages go out as background jobs, so a queue worker needs to be running.",
         "evidence": [
             "config/capell-api.php",
             "src/Actions/V1/QueueRevalidationWebhooksAction.php",
@@ -66,6 +66,20 @@
             "src/Listeners/QueuePageRevalidation.php",
             "src/Data/V1/RevalidationWebhookData.php",
             "src/Support/WebhookSignature.php"
+        ]
+    },
+    {
+        "claim": "AI tools get a plain-text copy of each published page with its title, headings, summary and short passages",
+        "evidence": [
+            "routes/agent-delivery.php",
+            "src/AgentDelivery/Actions/BuildAgentDeliveryPageAction.php",
+            "src/AgentDelivery/Actions/BuildAgentDeliveryChunksAction.php"
+        ]
+    },
+    {
+        "claim": "Any page can be marked to opt out",
+        "evidence": [
+            "src/AgentDelivery/Actions/ResolveAgentDeliveryPageAction.php"
         ]
     }
 ]

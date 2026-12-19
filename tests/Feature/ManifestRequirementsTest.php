@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\AgentDelivery\Health\AgentDeliveryHealthCheck;
 use Capell\Api\Health\ApiHealthCheck;
 use Capell\Api\Manifest\ApiRoutesContribution;
 use Capell\Core\Contracts\Extensions\ChecksExtensionHealth;
@@ -55,6 +56,10 @@ it('declares shipped api manifest surfaces without duplicate health classes', fu
         ->toHaveKey('name', 'capell-app/api')
         ->toHaveKey('namespace', 'Capell\\Api')
         ->and(data_get($manifest, 'security.publicSurface.routeNames'))->toBe([
+            'GET /api/capell/agent/v1/discovery (capell-agent-delivery.discovery)',
+            'GET /api/capell/agent/v1/pages (capell-agent-delivery.pages.index)',
+            'GET /api/capell/agent/v1/pages/chunks (capell-agent-delivery.pages.chunks)',
+            'GET /api/capell/agent/v1/pages/manifest (capell-agent-delivery.pages.manifest)',
             'GET /api/capell/v1/pages/resolve (capell-api.v1.pages.resolve)',
             ...$headlessSecurityRoutes,
         ])
@@ -62,7 +67,7 @@ it('declares shipped api manifest surfaces without duplicate health classes', fu
         ->and(data_get($manifest, 'security.publicOutput.cacheSafe'))->toBeTrue()
         ->and(data_get($manifest, 'security.publicOutput.forbidAuthoringSurface'))->toBeTrue()
         ->and(data_get($manifest, 'security.publicOutput.forbidSecrets'))->toBeTrue()
-        ->and($healthClasses)->toBe([ApiHealthCheck::class])
+        ->and($healthClasses)->toBe([ApiHealthCheck::class, AgentDeliveryHealthCheck::class])
         ->and(data_get($manifest, 'healthChecks.0.key'))->toBe('api.package-health')
         ->and(data_get($manifest, 'contributionTraceability.deferredContributions'))->toBe([]);
 

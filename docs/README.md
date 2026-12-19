@@ -11,11 +11,14 @@ Start at the [package README](../README.md) when deciding whether to install thi
 
 ## Guides
 
-| Doc                              | Use it for                                                                         |
-| -------------------------------- | ---------------------------------------------------------------------------------- |
-| [Overview](overview.md)          | Package boundary, runtime surfaces, install notes, and first troubleshooting path. |
-| [OpenAPI contract](openapi.yaml) | Machine-readable v1 public page resolver paths, parameters, headers, and schemas.  |
-| [Page API](page-api.md)          | HTTP/API contracts, payloads, and integration behaviour.                           |
+| Doc                                                                        | Use it for                                                                         |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| [Overview](overview.md)                                                    | Package boundary, runtime surfaces, install notes, and first troubleshooting path. |
+| [OpenAPI contract](openapi.yaml)                                           | Machine-readable v1 public page resolver paths, parameters, headers, and schemas.  |
+| [Agent Delivery contract](agent-delivery-contract.md)                      | The plain-text pages AI tools read: addresses, payloads, caching and access.       |
+| [Agent Delivery for package authors](agent-delivery-package-authors.md)    | How packages add metadata, passages, references and related addresses.             |
+| [Agent Delivery extension examples](agent-delivery-extension-contracts.md) | Worked examples of each contributor contract.                                      |
+| [Page API](page-api.md)                                                    | HTTP/API contracts, payloads, and integration behaviour.                           |
 
 ## Read Next
 

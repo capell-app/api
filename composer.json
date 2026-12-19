@@ -4,12 +4,22 @@
     "type": "library",
     "license": "MIT",
     "require": {
-        "capell-app/core": "^1.0.87",
+        "capell-app/admin": "^1.0.96",
+        "capell-app/core": "^1.0.92",
         "capell-app/layout-builder": "^1.0",
+        "laravel/framework": "^12.61.1|^13.12.0",
         "laravel/sanctum": "^4.0",
+        "lorisleiva/laravel-actions": "^2.8",
         "php": "^8.4",
+        "spatie/laravel-data": "^4.5",
         "spatie/laravel-package-tools": "^1.14.1",
         "symfony/html-sanitizer": "^7.0|^8.0"
+    },
+    "replace": {
+        "capell-app/agent-delivery": "self.version"
+    },
+    "suggest": {
+        "capell-app/site-discovery": "Reports whether the addresses AI tools read cover every published page."
     },
     "require-dev": {
         "orchestra/testbench": "^9.15|^10.8|^11.0",
@@ -18,11 +28,13 @@
     },
     "autoload": {
         "psr-4": {
+            "Capell\\AgentDelivery\\": "src/AgentDelivery/",
             "Capell\\Api\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
+            "Capell\\AgentDelivery\\Tests\\": "tests/AgentDelivery/",
             "Capell\\Api\\Tests\\": "tests/"
         }
     },
