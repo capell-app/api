@@ -16,6 +16,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
+use Capell\LayoutBuilder\Actions\ContentBlocks\ReadPageBlocksAction;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -37,7 +38,8 @@ final class BuildAgentDeliveryPageAction
      */
     public function handle(Pageable $page, Site $site, Language $language, PublicPageFieldsData $fields): AgentDeliveryPageData
     {
-        $body = $this->plainText($fields->content);
+        $content = $this->readableContent($page, $site, $language, $fields->content);
+        $body = $this->plainText($content);
         $metadata = array_merge(
             $this->publicMetadata($fields),
             $this->registry->metadata($page, $site, $language),
@@ -62,7 +64,7 @@ final class BuildAgentDeliveryPageAction
             language: $language->locale ?? $language->code,
             alternates: array_filter($alternates, static fn (string $url): bool => isset($readable[$url])),
             title: $fields->title,
-            headings: $this->headings($fields->content, $fields->title),
+            headings: $this->headings($content, $fields->title),
             summary: $this->summary($fields, $body),
             body: $body,
             metadata: $metadata,
@@ -72,6 +74,29 @@ final class BuildAgentDeliveryPageAction
             relatedUrls: array_values(array_filter($relatedUrls, static fn (string $url): bool => isset($readable[$url]))),
             schema: $this->schema($fields, $language, $body, $page),
         );
+    }
+
+    /**
+     * A page made of blocks as the words its blocks show a visitor. Only a block knows which of its fields are words.
+     *
+     * @param  Pageable<Model>  $page
+     * @param  string|array<array-key, mixed>|null  $content
+     * @return string|array<array-key, mixed>|null
+     */
+    private function readableContent(Pageable $page, Site $site, Language $language, string|array|null $content): string|array|null
+    {
+        $blocks = is_string($content) && str_starts_with(ltrim($content), '[') ? json_decode($content, true) : $content;
+
+        $html = $page instanceof Model && is_array($blocks) && ReadPageBlocksAction::areBlocks($blocks)
+            ? implode("\n", ReadPageBlocksAction::run($page, $blocks, $site, $language))
+            : $content;
+
+        if (! is_string($html)) {
+            return $html;
+        }
+
+        // Text and headings are cut out at each ">", which a class or the description of a picture may hold too.
+        return preg_replace(['/<!--.*?-->/s', '/<(\/?[a-z][^\s>\/]*+)(?:[^">]++|"[^"]*+")*+>/i'], ['', '<$1>'], $html) ?? $html;
     }
 
     /**

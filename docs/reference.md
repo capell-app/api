@@ -46,6 +46,7 @@ API is an **Available** Capell package in the **Capell Publishing** product grou
 
 ### Listeners
 
+- `QueueLayoutRevalidation`
 - `QueuePageRevalidation`
 
 ### Actions

@@ -3,22 +3,28 @@
 declare(strict_types=1);
 
 use Capell\Api\Actions\BuildPublicPagePayloadAction;
+use Capell\Api\Providers\ApiServiceProvider;
 use Capell\Api\Support\ApiLimits;
 use Capell\Api\Tests\Fixtures\ApiTokenUser;
+use Capell\Core\Contracts\PublicRead\KeepsRecordsOutOfLists;
 use Capell\Core\Contracts\PublicRead\PublicPageReadEligibility;
 use Capell\Core\Contracts\SiteAccessPolicyProvider;
 use Capell\Core\Data\PublicRead\PublicPageReadCandidateData;
 use Capell\Core\Data\SiteAccessContextData;
 use Capell\Core\Data\SiteAccessPolicyData;
+use Capell\Core\Enums\RuntimeRole;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\PublicRead\PublicListingRegistry;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
 use Capell\Core\Support\SiteAccess\SiteAccessPolicyRegistry;
 use Capell\Tests\Fixtures\Models\User;
+use Capell\Tests\Support\SavedRoutes;
 use Illuminate\Auth\AuthManager;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\URL;
@@ -337,4 +343,42 @@ it('declares the surrogate key switch through its environment variable', functio
         putenv('CAPELL_API_EXPOSE_SURROGATE_KEY');
         unset($_ENV['CAPELL_API_EXPOSE_SURROGATE_KEY'], $_SERVER['CAPELL_API_EXPOSE_SURROGATE_KEY']);
     }
+});
+
+it('answers at the saved addresses once the API is on, however the routes were saved', function (bool $databaseCanBeRead, RuntimeRole $role): void {
+    v1Page($this->site, $this->language, '/hello', content: '<p>Hello</p>');
+    SavedRoutes::serve($this->app, $databaseCanBeRead, $role);
+
+    getJson('https://example.com/api/v1/pages/resolve?url=/hello')->assertOk()->assertJsonPath('data.url', '/hello');
+    getJson('https://example.com/api/v1/navigation')->assertOk();
+
+    CapellCore::markPackageDisabled(ApiServiceProvider::$packageName);
+    getJson('https://example.com/api/v1/pages/resolve?url=/hello')->assertNotFound()
+        ->assertJsonPath('message', 'The route api/v1/pages/resolve could not be found.')
+        ->assertHeader('Cache-Control', 'no-store, private');
+})->with(SavedRoutes::states());
+
+it('names no page that stays out of lists, and answers at its address', function (): void {
+    v1Page($this->site, $this->language, '/open');
+    [, $quiet] = v1Page($this->site, $this->language, '/quiet');
+    resolve(PublicListingRegistry::class)->register(new readonly class($quiet->id) implements KeepsRecordsOutOfLists
+    {
+        public function __construct(private int $kept) {}
+
+        public function pageableType(): string
+        {
+            return (new Page)->getMorphClass();
+        }
+
+        public function keptOutOfLists(array $ids): array
+        {
+            return array_values(array_intersect($ids, [$this->kept]));
+        }
+    });
+
+    foreach (['/api/v1/pages', '/api/v1/search?q=Welcome'] as $list) {
+        getJson('https://example.com' . $list)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.url', '/open');
+    }
+
+    getJson('https://example.com/api/v1/pages/resolve?url=/quiet')->assertOk()->assertJsonPath('data.url', '/quiet');
 });

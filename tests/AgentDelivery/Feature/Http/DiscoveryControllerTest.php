@@ -49,6 +49,20 @@ it('returns a 304 response when discovery etag matches', function (): void {
         ->assertHeader('Vary', 'Host');
 });
 
+it('keeps the discovery etag when only the time of the request has changed', function (): void {
+    $this->travelTo(now()->startOfSecond());
+    $response = getJson('http://example.com/api/capell/agent/v1/discovery')->assertOk();
+
+    $this->travel(5)->minutes();
+
+    getJson('http://example.com/api/capell/agent/v1/discovery')
+        ->assertOk()
+        ->assertHeader('ETag', discoveryResponseHeader($response, 'ETag'));
+    getJson('http://example.com/api/capell/agent/v1/discovery', [
+        'If-None-Match' => discoveryResponseHeader($response, 'ETag'),
+    ])->assertStatus(304);
+});
+
 it('returns 404 when package is not installed', function (): void {
     CapellCore::forcePackageInstalled(ApiServiceProvider::$packageName, false);
 

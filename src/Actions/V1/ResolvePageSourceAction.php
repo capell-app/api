@@ -12,6 +12,7 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\PublicPageFieldsData;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
+use Capell\LayoutBuilder\Actions\ContentBlocks\KeepShownBlocksAction;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -63,6 +64,12 @@ final class ResolvePageSourceAction
 
         $resolution = ResolvePublicPageByUrlAction::run($context->resolvedSite(), $context->resolvedLanguage(), $url->url, resolvedPageUrl: $url);
 
-        return $resolution->found() ? $resolution->fields : null;
+        if (! $resolution->found()) {
+            return null;
+        }
+
+        $resolution->fields->content = KeepShownBlocksAction::run($resolution->fields->content);
+
+        return $resolution->fields;
     }
 }

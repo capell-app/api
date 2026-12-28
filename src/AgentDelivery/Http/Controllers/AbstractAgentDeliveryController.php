@@ -60,7 +60,14 @@ abstract class AbstractAgentDeliveryController
      */
     protected function cacheableJson(Request $request, array $payload, array $cacheTags = ['agent-delivery'], ?string $lastModifiedAt = null): JsonResponse
     {
-        $encodedPayload = json_encode($payload, JSON_THROW_ON_ERROR);
+        $validated = $payload;
+
+        // Content with no date of its own reports the time of the request, which must not make every read look changed.
+        if ($lastModifiedAt === null && is_array($validated['meta'] ?? null)) {
+            unset($validated['meta']['generatedAt']);
+        }
+
+        $encodedPayload = json_encode($validated, JSON_THROW_ON_ERROR);
         // The validator includes the public-read rules, so a copy cached under older rules is never reused.
         $etag = PublicReadProjectionHeaders::etag($encodedPayload);
         $lastModifiedHeader = $lastModifiedAt !== null ? ($this->httpDate($lastModifiedAt) ?? $lastModifiedAt) : null;

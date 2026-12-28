@@ -149,6 +149,11 @@ final class BuildAgentDeliveryChunksAction
             ]];
         }
 
+        // The words before the first heading stand under the title of the page.
+        if ($positions[0]['position'] > 0) {
+            array_unshift($positions, ['heading' => $fallbackHeading, 'position' => 0]);
+        }
+
         $segments = [];
 
         foreach ($positions as $index => $position) {

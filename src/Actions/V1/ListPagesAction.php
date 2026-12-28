@@ -15,10 +15,12 @@ use Capell\Api\Data\V1\PageListData;
 use Capell\Api\Data\V1\PreviewAccessData;
 use Capell\Api\Data\V1\ResourceListData;
 use Capell\Api\Support\ApiLimits;
+use Capell\Core\Actions\PublicRead\PageUrlsArePubliclyReadableAction;
 use Capell\Core\Actions\ResolvePublicPageableMorphTypesAction;
 use Capell\Core\Data\PublicPageFieldsData;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\PublicRead\PublicReadCursor;
 use Capell\Core\Support\PublicRead\PublicReadScanner;
 use Illuminate\Database\Eloquent\Builder;
@@ -55,7 +57,7 @@ final class ListPagesAction
         ]);
         $token = $input['cursor'] ?? null;
         $cursor = PublicReadCursor::open($token, $fingerprint);
-        abort_if($token !== null && $cursor === null, 422, __('capell-api::api.invalid_cursor'));
+        abort_if($token !== null && ! $cursor instanceof PublicReadCursor, 422, __('capell-api::api.invalid_cursor'));
 
         $morphTypes = ResolvePublicPageableMorphTypesAction::run();
         $query = PageUrl::query()
@@ -67,18 +69,22 @@ final class ListPagesAction
         if ($preview->deleted) {
             $query->withTrashed();
         }
+
         if (is_string($path)) {
             $query->where('url', '/' . trim($path, '/'));
         }
+
         // Only filter by the registered public blueprint key, never a caller-supplied column.
         $query->whereHasMorph('pageable', $morphTypes, function (Builder $query) use ($type, $preview): void {
             if ($preview->deleted) {
                 $query->withTrashed();
             }
+
             $query->whereHas('blueprint', function (Builder $query) use ($type, $preview): void {
                 if (! $preview->restricted) {
                     $query->enabled()->accessible();
                 }
+
                 if (is_string($type)) {
                     $query->where('key', $type);
                 }
@@ -108,21 +114,27 @@ final class ListPagesAction
 
                 return ['items' => array_values($batch->all()), 'positions' => array_values($positions), 'after' => $positions === [] ? $after : $positions[array_key_last($positions)], 'more' => $batch->count() === $limit];
             },
-            readable: static function (array $urls) use ($context, $preview, $search, $size, $maxBytes, $projection, &$bytes, &$returnedAny, &$payloads, &$lookaheadFound): array {
-                return array_map(static function (PageUrl $url) use ($context, $preview, $search, $size, $maxBytes, $projection, &$bytes, &$returnedAny, &$payloads, &$lookaheadFound): bool {
-                    if ($lookaheadFound) {
+            readable: static function (array $urls) use ($context, $preview, $single, $search, $size, $maxBytes, $projection, &$bytes, &$returnedAny, &$payloads, &$lookaheadFound): array {
+                // One page is asked for at its own address; a list also leaves out what stays out of lists.
+                $listed = $single || $preview->restricted ? array_fill(0, count($urls), true) : self::listed($urls, $context);
+
+                return array_map(static function (PageUrl $url, bool $isListed) use ($context, $preview, $search, $size, $maxBytes, $projection, &$bytes, &$returnedAny, &$payloads, &$lookaheadFound): bool {
+                    if ($lookaheadFound || ! $isListed) {
                         return false;
                     }
+
                     $fields = ResolvePageSourceAction::run($url, $context, $preview);
                     if ($fields === null || ! self::matchesSearch($fields, $search)) {
                         return false;
                     }
+
                     // This page only proves another page exists: it is never processed, measured or returned.
                     if (count($payloads) >= $size) {
                         $lookaheadFound = true;
 
                         return true;
                     }
+
                     $data = BuildPageDataAction::run($url->url, $fields);
                     $projected = $projection === null ? $data : ProjectPageResourcesAction::run($data, $projection === 'media');
                     // Count the bytes the response will carry: each returned resource, plus the one comma
@@ -132,11 +144,12 @@ final class ListPagesAction
                         $bytes += strlen(json_encode($item->toArray(), JSON_THROW_ON_ERROR)) + ($returnedAny ? 1 : 0);
                         $returnedAny = true;
                     }
+
                     abort_if($bytes > $maxBytes, 413, __('capell-api::api.too_large'));
                     $payloads[$url->id] = $projected;
 
                     return true;
-                }, $urls);
+                }, $urls, $listed);
             },
             size: $size,
             page: 1,
@@ -179,5 +192,20 @@ final class ListPagesAction
         $title = is_string($safe['title'] ?? null) ? $safe['title'] : '';
 
         return str_contains(mb_strtolower($title), mb_strtolower($search));
+    }
+
+    /**
+     * @param  array<array-key, PageUrl>  $urls
+     * @return list<bool>
+     */
+    private static function listed(array $urls, ResolveApiRequestContextData $context): array
+    {
+        foreach ($urls as $url) {
+            if ($context->siteDomain instanceof SiteDomain) {
+                $url->setRelation('siteDomain', $context->siteDomain);
+            }
+        }
+
+        return PageUrlsArePubliclyReadableAction::run(array_values($urls));
     }
 }

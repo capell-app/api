@@ -8,12 +8,14 @@ use Capell\AgentDelivery\Support\AgentDeliveryRegistry;
 use Capell\AgentDelivery\Tests\AgentDeliveryTestCase;
 use Capell\Api\Providers\ApiServiceProvider;
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Contracts\PublicRead\KeepsRecordsOutOfLists;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\PublicRead\PublicListingRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
@@ -49,6 +51,26 @@ it('returns chunks with a meta envelope for a published page', function (): void
         ->assertJsonPath('meta.budget.warnings', [])
         ->assertJsonPath('meta.canonicalUrl', 'http://example.com/guides/chunked')
         ->assertJsonStructure(['meta' => ['count', 'budget', 'canonicalUrl', 'generatedAt']]);
+});
+
+it('answers at the address of a page that stays out of lists', function (): void {
+    [$pageUrl] = createChunksTestPage('/guides/by-link', ['title' => 'By link', 'content' => '<h2>Section</h2><p>Body text.</p>']);
+    resolve(PublicListingRegistry::class)->register(new class implements KeepsRecordsOutOfLists
+    {
+        public function pageableType(): string
+        {
+            return (new Page)->getMorphClass();
+        }
+
+        public function keptOutOfLists(array $ids): array
+        {
+            return $ids;
+        }
+    });
+
+    getJson(chunksTestUrl('capell-agent-delivery.pages.chunks', ['url' => $pageUrl->url]))
+        ->assertOk()
+        ->assertJsonPath('meta.count', 1);
 });
 
 it('returns 404 without cache-tag headers when page is missing', function (): void {

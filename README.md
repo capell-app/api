@@ -12,7 +12,7 @@ When an editor publishes, saves or deletes a page, or a page's dates pass, Capel
 
 - **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/api).
 - **Licence:** Published under MIT in `composer.json`.
-- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.96`, `capell-app/core ^1.0.92`, `capell-app/layout-builder ^1.0`, `laravel/framework ^12.61.1|^13.12.0`, `laravel/sanctum ^4.0`, `lorisleiva/laravel-actions ^2.8`, `spatie/laravel-data ^4.5`, `spatie/laravel-package-tools ^1.14.1`, `symfony/html-sanitizer ^7.0|^8.0`.
+- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.96`, `capell-app/core ^1.0.98`, `capell-app/layout-builder ^1.0.67`, `laravel/framework ^12.61.1|^13.12.0`, `laravel/sanctum ^4.0`, `lorisleiva/laravel-actions ^2.8`, `spatie/laravel-data ^4.5`, `spatie/laravel-package-tools ^1.14.1`, `symfony/html-sanitizer ^7.0|^8.0`.
 - **Install:** `composer require capell-app/api`.
 
 ## Quick Start
@@ -31,7 +31,7 @@ ResolveApiRequestContextAction, BuildPublicPagePayloadAction, and BuildPublicLay
 
 ## Limits And Pitfalls
 
-- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.96`, `capell-app/core ^1.0.92`, `capell-app/layout-builder ^1.0`.
+- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.96`, `capell-app/core ^1.0.98`, `capell-app/layout-builder ^1.0.67`.
 - Review middleware, throttling, signatures, and public-output safety in `routes/agent-delivery.php`, `routes/api.php` before exposing routes.
 - Keep public Blade and cached HTML free of authoring markers, model IDs, permissions, signed editor URLs, and lazy database queries.
 - Custom write integrations must preserve invalidation for `api`, `agent-delivery` cache tags.

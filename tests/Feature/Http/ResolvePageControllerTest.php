@@ -246,7 +246,8 @@ it('includes layout html and sanitizes unsafe html strings', function (): void {
         'containers' => [
             'main' => [
                 'summary' => '<em onmouseover="alert(1)">Container</em><script',
-                'widgets' => [['widget_key' => $block->key, 'occurrence' => 1]],
+                // The page's own text is public only while a widget shows it.
+                'widgets' => [['widget_key' => $block->key, 'occurrence' => 1, 'meta' => ['show_page_content' => true]]],
             ],
         ],
     ]);
@@ -540,6 +541,7 @@ function apiResolveUrl(array $parameters = [], string $host = 'example.com', boo
 }
 
 it('removes reserved editor envelopes from native block content without losing public values', function (): void {
+    // Nothing on the site knows this block: a front end of its own draws it.
     $blocks = [['type' => 'chart', 'data' => ['title' => 'Workshop attendance', 'series' => [84, 128], '__capell' => ['instance_id' => 'private-editor-instance', 'state_version' => 1]]]];
     [$pageUrl, $page] = createPublicApiPage('/workshops', ['title' => 'Workshops', 'content' => $blocks]);
     $page->forceFill(['content_structure_override' => ContentStructure::Blocks->value])->save();

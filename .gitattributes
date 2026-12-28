@@ -2,7 +2,10 @@
 /tests export-ignore
 /docs/screenshots/* export-ignore
 
-# The two page capture images listed in the Marketplace gallery ship with the package.
+# The images listed in the Marketplace gallery ship with the package.
+/docs/screenshots/nextjs-starter-home.png -export-ignore
+/docs/screenshots/nextjs-starter-directory.png -export-ignore
+/docs/screenshots/nextjs-starter-article.png -export-ignore
 /docs/screenshots/page-resolve-success-json.png -export-ignore
 /docs/screenshots/page-resolve-layout-json.png -export-ignore
 

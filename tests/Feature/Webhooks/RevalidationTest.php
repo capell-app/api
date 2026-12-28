@@ -9,8 +9,10 @@ use Capell\Api\Jobs\DeliverRevalidationWebhookJob;
 use Capell\Api\Providers\ApiServiceProvider;
 use Capell\Api\Support\WebhookProcessingResult;
 use Capell\Api\Support\WebhookSignature;
+use Capell\Core\Events\FrontendSurrogateKeysInvalidated;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\PublicRead\PublicReadWithdrawalSteps;
@@ -180,4 +182,40 @@ it('discards page revalidation when the authoring transaction rolls back', funct
     $page->update(['visible_from' => PublishSentinel::draftValue()]);
     $connection->rollBack();
     Queue::assertNotPushed(DeliverRevalidationWebhookJob::class);
+});
+
+it('tells each site using a layout once when its sections change, and stays quiet for other layout edits', function (): void {
+    $layout = Layout::factory()->create(['containers' => ['main' => ['widgets' => []]]]);
+    $site = Site::factory()->create();
+    Page::factory()->count(2)->site($site)->layout($layout)->create();
+    config()->set('capell-api.webhooks.endpoints', [
+        'uses-layout' => ['site_id' => $site->id, 'url' => 'https://one.example/revalidate', 'secret' => str_repeat('s', 32)],
+        'other-site' => ['site_id' => $site->id + 1, 'url' => 'https://two.example/revalidate', 'secret' => str_repeat('t', 32)],
+    ]);
+    Queue::fake();
+
+    $layout->update(['name' => 'Renamed layout']);
+    Queue::assertNotPushed(DeliverRevalidationWebhookJob::class);
+
+    $layout->update(['containers' => ['main' => ['meta' => ['hidden' => true], 'widgets' => []]]]);
+    Queue::assertPushed(DeliverRevalidationWebhookJob::class, 1);
+    Queue::assertPushed(DeliverRevalidationWebhookJob::class, static fn (DeliverRevalidationWebhookJob $job): bool => $job->payload->surrogate_keys === ['site-' . $site->id]);
+});
+
+it('tells each site using a layout when a widget on it hides or shows page text', function (): void {
+    $layout = Layout::factory()->create();
+    $site = Site::factory()->create();
+    Page::factory()->count(2)->site($site)->layout($layout)->create();
+    config()->set('capell-api.webhooks.endpoints', [
+        'uses-layout' => ['site_id' => $site->id, 'url' => 'https://one.example/revalidate', 'secret' => str_repeat('s', 32)],
+        'other-site' => ['site_id' => $site->id + 1, 'url' => 'https://two.example/revalidate', 'secret' => str_repeat('t', 32)],
+    ]);
+    Queue::fake();
+
+    event(new FrontendSurrogateKeysInvalidated(['site-' . $site->id]));
+    Queue::assertNotPushed(DeliverRevalidationWebhookJob::class);
+
+    event(new FrontendSurrogateKeysInvalidated(['layout-' . $layout->id, 'site-' . $site->id]));
+    Queue::assertPushed(DeliverRevalidationWebhookJob::class, 1);
+    Queue::assertPushed(DeliverRevalidationWebhookJob::class, static fn (DeliverRevalidationWebhookJob $job): bool => $job->payload->surrogate_keys === ['site-' . $site->id]);
 });

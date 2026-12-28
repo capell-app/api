@@ -5,9 +5,9 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "bba1386f490025586e2f30126bbd7947f157a596",
+                "commit": "d2a5422c83c9c3467b3b38956ffa0db791299591",
                 "providers": {
-                    "Providers/ApiServiceProvider.php": "73f615eb7572056fd0b059b6854d2464c7dc7e2dfbe845e440c36eb3729fc98a"
+                    "Providers/ApiServiceProvider.php": "9a994de401bf0d3c56b51494a3a3bdde6f65836291dea806f959c7dc08c6cf96"
                 },
                 "configure": null
             },
@@ -101,6 +101,12 @@
                     ]
                 },
                 "listeners": {
+                    "Capell\\Core\\Events\\FrontendSurrogateKeysInvalidated": [
+                        [
+                            "Capell\\Api\\Listeners\\QueueLayoutRevalidation",
+                            "handleKeys"
+                        ]
+                    ],
                     "Capell\\Core\\Events\\PageDeleted": [
                         [
                             "Capell\\Api\\Listeners\\QueuePageRevalidation",
@@ -119,9 +125,28 @@
                             "static Capell\\Api\\Providers\\ApiServiceProvider(Capell\\Core\\Events\\PageUrlChanged $event):void source=0680933bb83a4327f8f2796d36b4445b",
                             []
                         ]
+                    ],
+                    "eloquent.updated: Capell\\Core\\Models\\Layout": [
+                        [
+                            "Capell\\Api\\Listeners\\QueueLayoutRevalidation",
+                            "handle"
+                        ]
                     ]
                 },
                 "listeners-positions": {
+                    "Capell\\Core\\Events\\FrontendSurrogateKeysInvalidated": [
+                        {
+                            "after": null,
+                            "before": [
+                                "Capell\\Frontend\\Listeners\\PurgeCdnCacheOnPageChangeListener",
+                                "handleSurrogateKeys"
+                            ],
+                            "entry": [
+                                "Capell\\Api\\Listeners\\QueueLayoutRevalidation",
+                                "handleKeys"
+                            ]
+                        }
+                    ],
                     "Capell\\Core\\Events\\PageDeleted": [
                         {
                             "after": [
@@ -165,6 +190,25 @@
                                 "<package>/src/Providers/ApiServiceProvider.php",
                                 "static Capell\\Api\\Providers\\ApiServiceProvider(Capell\\Core\\Events\\PageUrlChanged $event):void source=0680933bb83a4327f8f2796d36b4445b",
                                 []
+                            ]
+                        }
+                    ],
+                    "eloquent.updated: Capell\\Core\\Models\\Layout": [
+                        {
+                            "after": [
+                                "Capell\\LayoutBuilder\\Listeners\\KeepItemsWithTheirWidgetListener",
+                                "handleUpdated"
+                            ],
+                            "before": [
+                                "<vendor>/spatie/laravel-activitylog/src/Traits/LogsActivity.php",
+                                "Capell\\Core\\Models\\Layout(Illuminate\\Database\\Eloquent\\Model $model):",
+                                {
+                                    "eventName": "updated"
+                                }
+                            ],
+                            "entry": [
+                                "Capell\\Api\\Listeners\\QueueLayoutRevalidation",
+                                "handle"
                             ]
                         }
                     ]
@@ -530,25 +574,6 @@
                         "Capell\\Api\\Providers\\ApiServiceProvider"
                     ]
                 },
-                "routes": [
-                    [
-                        "capell-api.v1.pages.resolve",
-                        "api/capell/v1/pages/resolve",
-                        ["GET", "HEAD"],
-                        [
-                            "Capell\\Api\\Http\\Middleware\\ApiResponsePolicy",
-                            "api",
-                            "throttle:capell-api"
-                        ],
-                        "Capell\\Api\\Http\\Controllers\\ResolvePageController",
-                        {
-                            "as": "capell-api.v1.pages.resolve",
-                            "domain": null,
-                            "prefix": "api",
-                            "where": []
-                        }
-                    ]
-                ],
                 "tagged-consumers": {
                     "capell.upgrade-tasks": [
                         "Capell\\Api\\Upgrade\\EnableApiUpgradeTask"

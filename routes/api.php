@@ -5,8 +5,6 @@ declare(strict_types=1);
 use Capell\Api\Http\Controllers\ResolvePageController;
 use Capell\Api\Http\Controllers\V1PagesController;
 use Capell\Api\Http\Middleware\ApiResponsePolicy;
-use Capell\Api\Providers\ApiServiceProvider;
-use Capell\Core\Facades\CapellCore;
 use Illuminate\Support\Facades\Route;
 
 $configuredMiddleware = static function (mixed $middleware): array {
@@ -42,10 +40,6 @@ Route::middleware($apiMiddleware)
         Route::get('capell/v1/pages/resolve', ResolvePageController::class)
             ->name('capell-api.v1.pages.resolve');
     });
-
-if (! CapellCore::isPackageEnabled(ApiServiceProvider::$packageName)) {
-    return;
-}
 
 Route::middleware($apiMiddleware)->prefix('api/v1')->group(function (): void {
     Route::get('navigation', V1PagesController::class)->name('capell-api.v1.navigation');

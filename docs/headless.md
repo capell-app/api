@@ -86,4 +86,14 @@ Navigation is a paginated public page directory, not a serialisation of menu
 editor state. Media lists image references already present in sanitised readable
 HTML; it does not enumerate the media library, private attachments, or temporary
 signed download links. Structured blocks remain sanitised structured content;
-frontends supply their own component mapping.
+frontends supply their own component mapping. The API leaves out a
+block that the site knows and cannot show, such as one whose extension is off.
+A block that only your frontend draws comes through as it is. Name it once in a
+service provider, so that search finds its words and the page editor offers it:
+
+```php
+use Capell\LayoutBuilder\Enums\LayoutWidgetTarget;
+use Capell\LayoutBuilder\Support\LayoutWidgets\LayoutWidgetRegistry;
+
+resolve(LayoutWidgetRegistry::class)->register('chart', LayoutWidgetTarget::FrontendInertia, 'Chart');
+```

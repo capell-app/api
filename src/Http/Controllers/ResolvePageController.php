@@ -18,6 +18,7 @@ use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\PublicRead\PublicReadProjectionHeaders;
+use Capell\LayoutBuilder\Actions\ContentBlocks\KeepShownBlocksAction;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use LogicException;
@@ -72,6 +73,8 @@ final class ResolvePageController
                 return $this->badRequest($boundsError);
             }
         }
+
+        $resolution->fields->content = KeepShownBlocksAction::run($resolution->fields->content);
 
         if (ApiLimits::sourceExceeded($resolution->fields)) {
             return $this->json(['message' => 'API response exceeds the configured byte limit.'], 413);

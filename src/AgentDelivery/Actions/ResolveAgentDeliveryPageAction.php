@@ -6,7 +6,7 @@ namespace Capell\AgentDelivery\Actions;
 
 use Capell\AgentDelivery\Data\ResolvedAgentDeliveryPageData;
 use Capell\Core\Actions\LoadSiteDomainFromUrlAction;
-use Capell\Core\Actions\PublicRead\PageUrlsArePubliclyReadableAction;
+use Capell\Core\Actions\PublicRead\PageUrlIsPubliclyReadableAction;
 use Capell\Core\Actions\ResolvePublicPageByUrlAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\PublicRead\PublicPageReadCandidateData;
@@ -121,7 +121,7 @@ final class ResolveAgentDeliveryPageAction
             ->get();
         $pageUrl = $pageUrls->first(static fn (PageUrl $candidate): bool => '/' . trim($candidate->url, '/') === '/' . trim((string) $requestedPath, '/')) ?? $pageUrls->first();
 
-        return $pageUrl instanceof PageUrl && PageUrlsArePubliclyReadableAction::run([$pageUrl]) === [true];
+        return $pageUrl instanceof PageUrl && PageUrlIsPubliclyReadableAction::run($pageUrl);
     }
 
     private function resolveSite(Request $request): ?Site
