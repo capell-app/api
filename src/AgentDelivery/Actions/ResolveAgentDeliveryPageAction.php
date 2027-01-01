@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\AgentDelivery\Actions;
 
 use Capell\AgentDelivery\Data\ResolvedAgentDeliveryPageData;
+use Capell\AgentDelivery\Support\AgentDeliveryOptOut;
 use Capell\Core\Actions\LoadSiteDomainFromUrlAction;
 use Capell\Core\Actions\PublicRead\PageUrlIsPubliclyReadableAction;
 use Capell\Core\Actions\ResolvePublicPageByUrlAction;
@@ -34,18 +35,28 @@ final class ResolveAgentDeliveryPageAction
 
     private ?string $resolvedUrlPath = null;
 
-    public function handle(Request $request): ResolvedAgentDeliveryPageData
+    /** The site, language and domain a request is for, without looking for a page. */
+    public function siteOf(Request $request): ResolvedAgentDeliveryPageData
     {
         $site = $this->resolveSite($request);
 
-        if (! $site instanceof Site) {
-            return new ResolvedAgentDeliveryPageData(null, null, null, null);
-        }
+        return new ResolvedAgentDeliveryPageData(
+            null,
+            $site,
+            $site instanceof Site ? $this->resolveLanguage($site, $request) : null,
+            null,
+            $this->resolvedSiteDomain,
+        );
+    }
 
-        $language = $this->resolveLanguage($site, $request);
+    public function handle(Request $request): ResolvedAgentDeliveryPageData
+    {
+        $resolved = $this->siteOf($request);
+        $site = $resolved->site;
+        $language = $resolved->language;
 
-        if (! $language instanceof Language) {
-            return new ResolvedAgentDeliveryPageData(null, $site, null, null, $this->resolvedSiteDomain);
+        if (! $site instanceof Site || ! $language instanceof Language) {
+            return $resolved;
         }
 
         $resolution = ResolvePublicPageByUrlAction::run(
@@ -288,38 +299,11 @@ final class ResolveAgentDeliveryPageAction
     private function isOptedOut(Pageable $page, array $translationMeta): bool
     {
         $pageMeta = $page instanceof Model ? (array) $page->getAttribute('meta') : [];
-        if ($this->metaOptsOut($pageMeta)) {
+        if (AgentDeliveryOptOut::applies($pageMeta)) {
             return true;
         }
 
-        return $this->metaOptsOut($translationMeta);
-    }
-
-    /**
-     * @param  array<string, mixed>  $meta
-     */
-    private function metaOptsOut(array $meta): bool
-    {
-        $agentDelivery = $meta['agent_delivery'] ?? null;
-
-        if (is_array($agentDelivery) && (($agentDelivery['enabled'] ?? null) === false || ($agentDelivery['exclude'] ?? null) === true)) {
-            return true;
-        }
-
-        $robots = $meta['robots'] ?? [];
-
-        if (is_string($robots)) {
-            $robots = array_map(trim(...), explode(',', $robots));
-        }
-
-        if (! is_array($robots)) {
-            return false;
-        }
-
-        return collect($robots)
-            ->filter(fn (mixed $value, mixed $key): bool => is_string($key) ? $value === true : is_string($value))
-            ->map(fn (mixed $value, mixed $key): string => strtolower(is_string($key) ? $key : (string) $value))
-            ->contains('noai');
+        return AgentDeliveryOptOut::applies($translationMeta);
     }
 
     /**

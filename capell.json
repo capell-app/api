@@ -376,7 +376,7 @@
             },
             {
                 "question": "Can AI tools read my drafts or members-only pages?",
-                "answer": "No. Only pages that a visitor could read today are offered, and any page marked to opt out is left out as well."
+                "answer": "No. Only pages that a visitor could read today are offered, and a page you keep out of search engines is left out as well."
             },
             {
                 "question": "Does it block AI crawlers or make sure a tool uses my pages?",
@@ -384,6 +384,11 @@
             }
         ],
         "screenshots": [
+            {
+                "path": "docs/screenshots/api-close-up.webp",
+                "alt": "Directory of pages listed on a separate Next.js site that reads them from the Capell API.",
+                "caption": "A separate front end lists the pages it reads from Capell."
+            },
             {
                 "path": "docs/screenshots/nextjs-starter-home.png",
                 "alt": "Home page titled Notes from Harbour Studio, with an introduction and a card linking to five published pages.",

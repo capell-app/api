@@ -262,12 +262,86 @@
             "scenario": "frontend-page",
             "user": false,
             "fullPage": true
+        },
+        {
+            "id": "api-close-up",
+            "title": "Close-up of a page directory read through the API.",
+            "package": "api",
+            "surface": "frontend",
+            "targetType": "frontend-url",
+            "target": "http://127.0.0.1:18747/?view=directory",
+            "url": "http://127.0.0.1:18747/?view=directory",
+            "required": true,
+            "user": false,
+            "scenario": "frontend-page",
+            "expectedStatus": 200,
+            "companion": {
+                "id": "nextjs-starter",
+                "cwd": "packages/api/examples/nextjs",
+                "prepare": [
+                    {
+                        "command": "npm",
+                        "args": ["--prefix", "../../sdk", "run", "build"]
+                    },
+                    {
+                        "command": "npm",
+                        "args": ["run", "build"]
+                    }
+                ],
+                "command": "npm",
+                "args": [
+                    "run",
+                    "start",
+                    "--",
+                    "--hostname",
+                    "127.0.0.1",
+                    "--port",
+                    "{port}"
+                ],
+                "port": 18747,
+                "readinessUrl": "http://127.0.0.1:18747/",
+                "environment": {
+                    "CAPELL_ORIGIN": "{frontendUrl}/harbour-journal",
+                    "NEXT_TELEMETRY_DISABLED": "1"
+                }
+            },
+            "waitFor": "[data-page-directory] li",
+            "requiredViewport": {
+                "width": 560,
+                "height": 1000
+            },
+            "colorSchemes": ["light"],
+            "closeUp": {
+                "selector": "[data-page-directory]",
+                "width": 560,
+                "height": 400,
+                "frame": {
+                    "ground": "teal",
+                    "focus": {
+                        "x": 30,
+                        "y": 120,
+                        "width": 500,
+                        "height": 80
+                    },
+                    "part": {
+                        "x": 24,
+                        "y": 26,
+                        "width": 512,
+                        "height": 272
+                    },
+                    "zoom": 1.06
+                }
+            },
+            "useCase": "Someone choosing an extension sees a page directory read through the API, large enough to read on a phone.",
+            "notes": "Leads the Marketplace gallery. The crop is 16:10; keep the whole subject inside it.",
+            "screenshotPath": "packages/api/docs/screenshots/api-close-up.webp"
         }
     ],
     "fixtureCommands": ["capell:prepare-api-screenshots"],
     "fixtureEntryIds": [
         "nextjs-starter-home",
         "nextjs-starter-directory",
-        "nextjs-starter-article"
+        "nextjs-starter-article",
+        "api-close-up"
     ]
 }

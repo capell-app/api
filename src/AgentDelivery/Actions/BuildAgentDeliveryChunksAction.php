@@ -128,12 +128,20 @@ final class BuildAgentDeliveryChunksAction
         ));
 
         $positions = [];
+        $from = 0;
 
         foreach ($candidateHeadings as $heading) {
-            $position = mb_stripos($body, $heading);
+            // Headings come in the order of the page, and a sentence further up may hold the same words. A contributed
+            // heading can stand anywhere and in another case, so it is looked for in the whole text as well.
+            $position = mb_strpos($body, $heading, $from);
+
+            if ($position === false) {
+                $position = mb_stripos($body, $heading);
+            }
 
             if ($position !== false) {
                 $positions[] = ['heading' => $heading, 'position' => $position];
+                $from = min(mb_strlen($body), max($from, $position + mb_strlen($heading)));
             }
         }
 

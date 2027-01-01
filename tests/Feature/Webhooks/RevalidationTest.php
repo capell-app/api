@@ -17,10 +17,14 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\PublicRead\PublicReadWithdrawalSteps;
 use Capell\Core\Support\Publishing\PublishSentinel;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Testing\Fakes\QueueFake;
 
 it('authenticates exact webhook bytes and rejects tampering expiry and replay', function (): void {
@@ -102,6 +106,64 @@ it('queues date transitions with bounded delays and keeps secrets outside the jo
     $at = now()->addDay();
     QueueRevalidationWebhooksAction::run('page.unpublished', 1, at: $at);
     Queue::assertPushed(DeliverRevalidationWebhookJob::class, static fn (DeliverRevalidationWebhookJob $job): bool => $job->notBefore === $at->getTimestamp() && $job->delay === 900);
+});
+
+it('keeps one message waiting for a date however often the page is saved', function (): void {
+    config()->set('capell-api.webhooks.endpoints.agency', ['site_id' => 1, 'url' => 'https://agency.example/revalidate', 'secret' => str_repeat('s', 32)]);
+    Queue::fake();
+    $at = now()->addDay();
+
+    foreach (range(1, 3) as $save) {
+        QueueRevalidationWebhooksAction::run('page.published', 1, keys: ['site-1', 'page-7'], at: $at);
+        QueueRevalidationWebhooksAction::run('page.published', 1, keys: ['site-1', 'page-7']);
+    }
+
+    $queue = Queue::getFacadeRoot();
+    throw_unless($queue instanceof QueueFake, LogicException::class);
+    $waitingFor = static fn (?int $moment): int => $queue
+        ->pushed(DeliverRevalidationWebhookJob::class, static fn (DeliverRevalidationWebhookJob $job): bool => $job->notBefore === $moment)
+        ->count();
+    expect($waitingFor($at->getTimestamp()))->toBe(1)
+        ->and($waitingFor(null))->toBe(3);
+
+    QueueRevalidationWebhooksAction::run('page.published', 1, keys: ['site-1', 'page-7'], at: $at->copy()->addHour());
+    QueueRevalidationWebhooksAction::run('page.published', 1, keys: ['site-1', 'page-8'], at: $at);
+    QueueRevalidationWebhooksAction::run('page.unpublished', 1, keys: ['site-1', 'page-7'], at: $at);
+    Queue::assertPushed(DeliverRevalidationWebhookJob::class, 7);
+});
+
+it('sends the message once when the date of a page saved several times comes', function (): void {
+    config()->set('capell-api.webhooks.endpoints.agency', ['site_id' => 1, 'url' => 'https://agency.example/revalidate', 'secret' => str_repeat('s', 32)]);
+    config()->set('queue.default', 'database');
+    Schema::create('jobs', function (Blueprint $table): void {
+        $table->id();
+        $table->string('queue')->index();
+        $table->longText('payload');
+        $table->unsignedTinyInteger('attempts');
+        $table->unsignedInteger('reserved_at')->nullable();
+        $table->unsignedInteger('available_at');
+        $table->unsignedInteger('created_at');
+    });
+    Http::fake(['agency.example/*' => Http::response('', 204)]);
+    $this->freezeTime();
+    $at = now()->addMinutes(40);
+    $save = static fn () => QueueRevalidationWebhooksAction::run('page.published', 1, keys: ['site-1', 'page-7'], at: $at);
+    $work = static fn () => Artisan::call('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
+
+    $save();
+    $save();
+    $this->travel(16)->minutes();
+    $work();
+    Http::assertNothingSent();
+    $save();
+    $this->travel(16)->minutes();
+    $work();
+    Http::assertNothingSent();
+    $this->travel(16)->minutes();
+    $work();
+
+    Http::assertSentCount(1);
+    expect(DB::table('jobs')->count())->toBe(0);
 });
 
 it('registers policy withdrawals for every configured endpoint site', function (): void {

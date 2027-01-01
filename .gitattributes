@@ -1,6 +1,7 @@
 # Exclude test directory from composer distributions
 /tests export-ignore
 /docs/screenshots/* export-ignore
+/docs/screenshots/api-close-up.webp -export-ignore
 
 # The images listed in the Marketplace gallery ship with the package.
 /docs/screenshots/nextjs-starter-home.png -export-ignore

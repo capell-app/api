@@ -141,6 +141,13 @@ it('does not serve pages opted out of agent delivery', function (): void {
         ->assertExactJson(['message' => 'Page not found']);
 });
 
+it('does not serve a page its owner keeps out of search engines', function (): void {
+    [$pageUrl] = createAgentDeliveryPage('/staff-notes', ['meta' => ['robots' => ['noindex']]]);
+
+    getJson(agentDeliveryUrl('capell-agent-delivery.pages.manifest', ['url' => $pageUrl->url]))->assertNotFound();
+    getJson(agentDeliveryUrl('capell-agent-delivery.pages.chunks', ['url' => $pageUrl->url]))->assertNotFound();
+});
+
 it('resolves path-only site domains when an exact host site also exists', function (): void {
     createAgentDeliveryPage('/host-root', domain: 'example.com');
 

@@ -33,7 +33,7 @@ it('applies the default public api throttle middleware to resolve routes', funct
         ->toContain('throttle:capell-api');
 });
 
-it('registers the documented capell api rate limiter', function (): void {
+it('limits each address to the documented number of api requests a minute', function (): void {
     $limiter = RateLimiter::limiter('capell-api');
 
     throw_unless($limiter instanceof Closure, RuntimeException::class, 'Expected API rate limiter to be registered.');
@@ -41,5 +41,9 @@ it('registers the documented capell api rate limiter', function (): void {
     $limits = $limiter(Request::create('/api/capell/v1/pages/resolve'));
     $limit = is_array($limits) ? $limits[0] : $limits;
 
-    expect($limit)->toBeInstanceOf(Limit::class);
+    throw_unless($limit instanceof Limit, RuntimeException::class, 'Expected one API rate limit.');
+
+    expect($limit->maxAttempts)->toBe(60)
+        ->and($limit->decaySeconds)->toBe(60)
+        ->and($limit->key)->toBe('127.0.0.1');
 });

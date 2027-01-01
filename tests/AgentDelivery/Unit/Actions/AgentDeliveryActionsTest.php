@@ -137,6 +137,21 @@ it('uses registered agent delivery contributor chunks before default chunks', fu
         ->and($chunks[0]->body)->toBe('Contributor body');
 });
 
+it('keeps text under its own heading when an earlier sentence holds the words of a later heading', function (): void {
+    [$page, $site, $language] = createAgentDeliveryActionPage();
+
+    $chunks = BuildAgentDeliveryChunksAction::run($page, $site, $language, agentDeliveryPageData([
+        'body' => 'About us Our prices are fair and Delivery is free. Prices From ten pounds. Delivery Within two days.',
+        'headings' => ['Example Page', 'About us', 'Prices', 'Delivery'],
+    ]));
+
+    expect(array_map(static fn (AgentDeliveryChunkData $chunk): array => [$chunk->heading, $chunk->body], $chunks))->toBe([
+        ['About us', 'About us Our prices are fair and Delivery is free.'],
+        ['Prices', 'Prices From ten pounds.'],
+        ['Delivery', 'Delivery Within two days.'],
+    ]);
+});
+
 it('gives two sections that share a heading distinct chunk ids and anchors', function (): void {
     [$page, $site, $language] = createAgentDeliveryActionPage();
 

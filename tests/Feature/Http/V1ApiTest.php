@@ -118,7 +118,7 @@ it('projects page navigation and content images without attachment internals', f
     getJson('https://example.com/api/v1/media')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.url', '/images/hello.jpg');
 });
 
-it('records deterministic SDK fixtures from real routed API responses', function (): void {
+it('answers in the shape the SDK fixtures hold', function (): void {
     v1Page($this->site, $this->language, '/', 'Welcome', '<p>Hello from Capell</p>');
     v1Page($this->site, $this->language, '/about', 'About', '<p>An agency site</p>');
     $fixtures = [];
@@ -130,6 +130,8 @@ it('records deterministic SDK fixtures from real routed API responses', function
     if (getenv('CAPELL_API_RECORD_FIXTURES') === '1') {
         file_put_contents(dirname(__DIR__, 3) . '/sdk/fixtures/api-v1.json', json_encode($fixtures, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
     }
+
+    expect($fixtures)->toBe(json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/sdk/fixtures/api-v1.json'), true, flags: JSON_THROW_ON_ERROR));
 });
 
 it('omits contributor-restricted pages from every public endpoint and legacy alias', function (): void {

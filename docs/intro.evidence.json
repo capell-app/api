@@ -77,8 +77,9 @@
         ]
     },
     {
-        "claim": "Any page can be marked to opt out",
+        "claim": "A page you keep out of search engines is left out here too",
         "evidence": [
+            "src/AgentDelivery/Support/AgentDeliveryOptOut.php",
             "src/AgentDelivery/Actions/ResolveAgentDeliveryPageAction.php"
         ]
     }

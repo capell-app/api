@@ -4,6 +4,10 @@ All notable changes to `capell-app/api` will be documented in this file.
 
 ## Unreleased
 
+- A page set to **No index** in its search settings is left out of the copies for AI tools and of their list of pages. Set on one language of a page, it counts for that language. The setting that turns the copies on says so. It needs Core 1.0.101 or later.
+- The list of pages for AI tools (`/api/capell/agent/v1/pages`) comes in parts of up to 500 pages. `meta.nextUrl` is the address of the next part, and `null` in the last one; `?limit=` asks for shorter parts. A tool that reads every page of a larger site follows `meta.nextUrl`.
+- A part of a page (`pages/chunks`) starts at its own heading, also when an earlier sentence holds the same words.
+- A page with a date to come has one webhook message waiting for that date, however often the page is saved.
 - The pictures of the Next.js starter that the Marketplace listing names come with the package.
 - The API leaves out a block that the site knows and cannot show, such as one whose extension is off. A block that only your own front end draws still comes through; see "Resource boundaries" in the headless guide. It needs Layout Builder 1.0.67 or later.
 - The page output in parts (`pages/chunks`) holds the words that stand before the first heading of a page.

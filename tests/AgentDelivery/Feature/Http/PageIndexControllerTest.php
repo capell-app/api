@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 
 use function Pest\Laravel\getJson;
@@ -53,6 +54,69 @@ it('leaves pages an anonymous visitor may not read out of the page index', funct
 
     expect($canonicalUrls)->toContain('http://example.com/guides/start')
         ->not->toContain('http://example.com/members/handbook');
+});
+
+it('leaves a page its owner keeps out of search engines out of the page index', function (): void {
+    [, , $language, $site] = createIndexTestPage('/guides/start');
+    createIndexTestPage('/staff-notes', ['pageMeta' => ['robots' => ['noindex']]], site: $site, language: $language);
+    createIndexTestPage('/price-draft', ['meta' => ['robots' => ['noindex']]], site: $site, language: $language);
+
+    $listed = indexCanonicalUrls(getJson(indexTestUrl('capell-agent-delivery.pages.index'))->assertOk()->json('data'));
+
+    expect($listed)->toContain('http://example.com/guides/start')
+        ->not->toContain('http://example.com/staff-notes')
+        ->not->toContain('http://example.com/price-draft');
+});
+
+it('keeps a page in the index of the languages its owner leaves open', function (): void {
+    [$german, $page, $germanLanguage, $site] = createIndexTestPage('/preise', ['meta' => ['robots' => ['noindex']]], language: Language::factory()->state(['code' => 'de', 'locale' => 'de'])->create());
+    $english = Language::factory()->english()->create();
+    SiteDomain::factory()->site($site)->language($english)->create(['domain' => 'english.example.com', 'path' => null, 'scheme' => null, 'default' => false]);
+    $page->translations()->create(['language_id' => $english->id, 'title' => 'Prices', 'content' => '<p>Our prices.</p>', 'meta' => []]);
+    PageUrl::factory()->site($site)->language($english)->page($page)->create(['url' => '/prices']);
+
+    $inGerman = indexCanonicalUrls(getJson(indexTestUrl('capell-agent-delivery.pages.index'))->assertOk()->json('data'));
+    $inEnglish = indexCanonicalUrls(getJson(indexTestUrl('capell-agent-delivery.pages.index', host: 'english.example.com'))->assertOk()->json('data'));
+
+    expect($inGerman)->not->toContain('http://example.com' . $german->url)
+        ->and($inEnglish)->toContain('http://english.example.com/prices');
+});
+
+it('gives the page index in parts that together name every page once', function (): void {
+    [, , $language, $site] = createIndexTestPage('/page-1');
+
+    foreach (['/page-2', '/page-3', '/page-4', '/page-5'] as $url) {
+        createIndexTestPage($url, site: $site, language: $language);
+    }
+
+    createIndexTestPage('/page-2-kept-out', ['pageMeta' => ['robots' => ['noindex']]], site: $site, language: $language);
+    $whole = indexCanonicalUrls(getJson(indexTestUrl('capell-agent-delivery.pages.index'))->assertOk()->assertJsonPath('meta.nextUrl', null)->json('data'));
+
+    $address = indexTestUrl('capell-agent-delivery.pages.index', ['limit' => 2]);
+    $named = [];
+
+    for ($part = 0; is_string($address) && $part < 20; $part++) {
+        $response = getJson($address)->assertOk()->assertDontSee('kept-out', false);
+        $urls = indexCanonicalUrls($response->json('data'));
+        expect(count($urls))->toBeLessThanOrEqual(2);
+        $named = [...$named, ...$urls];
+        $address = $response->json('meta.nextUrl');
+    }
+
+    expect($address)->toBeNull()
+        ->and($named)->toBe($whole)
+        ->toContain('http://example.com/page-1', 'http://example.com/page-5');
+});
+
+it('keeps the language and the domain path in the address of the next part', function (): void {
+    $french = Language::factory()->state(['code' => 'fr', 'locale' => 'fr'])->create();
+    [, , , $site] = createIndexTestPage('/un', language: $french);
+    createIndexTestPage('/deux', site: $site, language: $french);
+
+    $next = getJson(indexTestUrl('capell-agent-delivery.pages.index', ['limit' => 1, 'locale' => 'fr', 'url' => '/un']))->assertOk()->json('meta.nextUrl');
+    parse_str((string) parse_url(is_string($next) ? $next : '', PHP_URL_QUERY), $query);
+
+    expect($query)->toMatchArray(['locale' => 'fr', 'url' => '/un', 'limit' => '1']);
 });
 
 it('judges every indexed page on the domain the index is served from', function (): void {
@@ -338,9 +402,10 @@ it('lets no cache keep the page index past the next public-read transition and c
 
     // Revalidate in a later wall-clock second without freezing time: a validator that moved with the clock would
     // turn every client revalidation across a second boundary into a full 200.
-    usleep(1_000_000 - (int) (microtime(true) * 1_000_000) % 1_000_000 + 50_000);
+    Sleep::usleep(1_000_000 - (int) (microtime(true) * 1_000_000) % 1_000_000 + 50_000);
     $revalidated = getJson(indexTestUrl('capell-agent-delivery.pages.index'), ['If-None-Match' => $etag]);
     $revalidated->assertStatus(304);
+
     expect(indexResponseHeader($revalidated, 'ETag'))->toBe($etag);
 
     RecordPublicReadEligibilityChangeAction::run('test');

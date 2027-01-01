@@ -37,7 +37,9 @@ Cacheable responses declare `site,language,url,page` variation dimensions and `V
 
 ## Page Index
 
-`GET /pages` returns `data[]` entries with `canonicalUrl`, `url`, `language`, `lastUpdatedAt`, `manifestUrl`, and `chunksUrl`, plus `meta.count` and `meta.generatedAt`.
+`GET /pages` returns `data[]` entries with `canonicalUrl`, `url`, `language`, `lastUpdatedAt`, `manifestUrl`, and `chunksUrl`, plus `meta.count`, `meta.nextUrl` and `meta.generatedAt`.
+
+One answer names up to 500 pages, in the order of their addresses; `?limit=` asks for fewer. `meta.nextUrl` is the full address of the next part and `null` in the last one, so follow it until it is `null`. `meta.count` counts the pages of this answer.
 
 ## Manifest
 
@@ -55,7 +57,7 @@ Each chunk may carry `contentTrust`. Default chunks built from the page body are
 
 ## Opt-out
 
-A public page is excluded from Agent Delivery when page or translation metadata has `agent_delivery.enabled: false`, `agent_delivery.exclude: true`, or a `noai` robots directive.
+A public page is excluded from Agent Delivery when page or translation metadata has `agent_delivery.enabled: false`, `agent_delivery.exclude: true`, or a `noai`, `noindex` or `none` robots directive. The last two are what an owner chooses on the page's SEO settings, so a page kept out of search engines is kept from AI tools too.
 
 ## Contributor Contracts
 

@@ -6,7 +6,7 @@ You can show your published Capell pages on a separate website or mobile app, su
 
 Your developer can ask for one page by its address, list pages by type, search page titles or fetch a directory of pages. Pages that are live today are the only ones returned, and their content is cleaned of anything unsafe on the way out. The access is read-only and adds no admin screen. Drafts stay private unless your developer uses a personal key made for previewing.
 
-AI tools get their own plain-text copy of each published page, without menus or cookie banners. Any page can be marked to opt out. It does not block AI crawlers and cannot promise that a tool will use what it finds.
+AI tools get their own plain-text copy of each published page, without menus or cookie banners. A page you keep out of search engines is left out here too. It does not block AI crawlers and cannot promise that a tool will use what it finds.
 
 When an editor publishes, saves or deletes a page, or a page's dates pass, Capell can send your front end a signed message. Sending starts once your developer has added the front end's address and a secret, and the messages go out as background jobs, so a queue worker needs to be running. Each message names the site and page that changed.
 
@@ -24,7 +24,7 @@ It does not add a day-to-day screen. Its effect appears in connected frontend sy
 
 ## Plain text for AI tools
 
-Published pages are also offered to AI tools as plain text under `/api/capell/agent/v1`, through the `discovery`, `pages`, `pages/manifest` and `pages/chunks` addresses. They are off until you turn them on: open Extensions, find API and choose Manage, then Settings, and turn on **Let AI tools read published pages**. A developer can turn them on instead with `CAPELL_AGENT_DELIVERY_ENABLED=true`. While off, every one of these addresses answers 404 and none is listed anywhere. Sites that had Agent Delivery on before it became part of API keep them on after upgrading. To leave a page out, set its `agent_delivery.enabled` metadata to `false` or `agent_delivery.exclude` to `true`.
+Published pages are also offered to AI tools as plain text under `/api/capell/agent/v1`, through the `discovery`, `pages`, `pages/manifest` and `pages/chunks` addresses. They are off until you turn them on: open Extensions, find API and choose Manage, then Settings, and turn on **Let AI tools read published pages**. A developer can turn them on instead with `CAPELL_AGENT_DELIVERY_ENABLED=true`. While off, every one of these addresses answers 404 and none is listed anywhere. Sites that had Agent Delivery on before it became part of API keep them on after upgrading. A page set to **No index** in its search settings is left out. A developer can leave out a page that search engines may show: set its `agent_delivery.enabled` metadata to `false` or `agent_delivery.exclude` to `true`.
 
 To stop these addresses answering the public, a developer can set `access_mode` to `authenticated` in `config/capell-agent-delivery.php` and name who may read them. See the [contract](agent-delivery-contract.md), the [extension examples](agent-delivery-extension-contracts.md) and the [package author guide](agent-delivery-package-authors.md).
 
